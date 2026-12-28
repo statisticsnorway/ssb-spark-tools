@@ -296,6 +296,26 @@ test_dict = unpack_parquet(hierarki_testdata, spark_session=spark)
 test_dict_less = unpack_parquet(hierarki_testdata, levels=1, spark_session=spark)
 
 
+def test_unpack_parquet_default_suffix():
+    assert "utdanning_id" in test_dict["utdanning"].columns
+    assert "utdanning-child_id" in test_dict["utdanning_utdanning-child"].columns
+
+
+def test_unpack_parquet_custom_suffix():
+    source = spark.createDataFrame(
+        [([("original", [("value",)])],)],
+        "items array<struct<items_id:string,parts:array<struct<name:string>>>>",
+    )
+    unpacked = unpack_parquet(source, spark_session=spark, suffix="_unpacked_id")
+
+    item = unpacked["items"].first()
+    part = unpacked["items_parts"].first()
+    assert item.items_id == "original"
+    assert item.items_unpacked_id == part.items_unpacked_id
+    assert part.parts_unpacked_id is not None
+    assert "parts_id" not in unpacked["items_parts"].columns
+
+
 def test_unpack_parquet_return_dict():
     assert len(test_dict) != 0
 

@@ -264,7 +264,9 @@ def orderedgroup(df, groupby, orderby, null_last=True, asc=False, rankedvar="ran
     return df_result
 
 
-def traverse_hierarchy(keylist, travdf, parqdf, idstreng, idname, hierarchylevels):
+def traverse_hierarchy(
+    keylist, travdf, parqdf, idstreng, idname, hierarchylevels, suffix="_id"
+):
     """
     This function walks through a hierarcical dataset stored in memory,
     and unpacks all packed data objects.
@@ -292,6 +294,8 @@ def traverse_hierarchy(keylist, travdf, parqdf, idstreng, idname, hierarchylevel
     :type idname: string
     :param hierarchylevels: controls the depth at which the function will look for arrays
     :type hierarchylevels: numeric value
+    :param suffix: Suffix for generated identifier columns at every level.
+    :type suffix: str
     :param spark_session: defines the Spark session to be used by the function. Default is None, which
                         means the function tries to catch the current session.
      :type spark_session: string
@@ -302,7 +306,7 @@ def traverse_hierarchy(keylist, travdf, parqdf, idstreng, idname, hierarchylevel
     """
 
     global ds_dict
-    id = idname + str("_id")
+    id = idname + suffix
     if len(keylist) > 0:
         varList = list(keylist)
         varList.append(travdf)
@@ -368,7 +372,9 @@ def traverse_hierarchy(keylist, travdf, parqdf, idstreng, idname, hierarchylevel
                 socol_id = socol
             idstreng.append(socol_id)
             keylist.append(id)
-            traverse_hierarchy(keylist, socol, df, idstreng, socol_id, hierarchylevels)
+            traverse_hierarchy(
+                keylist, socol, df, idstreng, socol_id, hierarchylevels, suffix=suffix
+            )
             keylist.remove(id)
             df = df.drop(socol)
             idstreng.remove(socol_id)
@@ -377,7 +383,9 @@ def traverse_hierarchy(keylist, travdf, parqdf, idstreng, idname, hierarchylevel
     ds_dict[dictName] = df.cache()
 
 
-def unpack_parquet(parqdf, rootdf=False, rootvar=True, levels=-1, spark_session=None):
+def unpack_parquet(
+    parqdf, rootdf=False, rootvar=True, levels=-1, spark_session=None, suffix="_id"
+):
     """
     This function unpacks a hierarchical spark dataframe and relies on function traverse_hierarchy to traverse the hierarchy and unpack.
     Each unpacked object is a dataframe that gets stored in a dictionary which is then returned to the user.
@@ -414,6 +422,9 @@ def unpack_parquet(parqdf, rootdf=False, rootvar=True, levels=-1, spark_session=
     :param spark_session: defines the Spark session to be used by the function. Default is None, which
                         means the function tries to catch the current session.
     :type spark_session: string
+    :param suffix: Suffix for generated identifiers. For example, use "_unpacked_id"
+        to generate "items_unpacked_id" when "items_id" already exists in the data.
+    :type suffix: str
 
      Returns: a dictionary
      Dictionary: A dictionary of unpacked dataframes.
@@ -479,7 +490,7 @@ def unpack_parquet(parqdf, rootdf=False, rootvar=True, levels=-1, spark_session=
             idstreng = [socol]
             socol_id = socol
             traverse_hierarchy(
-                keylist, socol, parqdf, idstreng, socol_id, hierarchylevels
+                keylist, socol, parqdf, idstreng, socol_id, hierarchylevels, suffix=suffix
             )
 
     return ds_dict.copy()
